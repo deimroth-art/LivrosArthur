@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gerenciar Livros - Admin</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: #F8FAFC;
+      color: #1E293B;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    h1 { font-size: 22px; margin-bottom: 20px; }
+
+    .form-card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+      margin-bottom: 30px;
+    }
+
+    .campo { margin-bottom: 16px; }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      font-size: 15px;
+      box-sizing: border-box;
+    }
+
+    .preview-box {
+      margin: 16px 0;
+      text-align: center;
+      background: #F1F5F9;
+      padding: 12px;
+      border-radius: 8px;
+    }
+
+    .preview-box img {
+      width: 150px;
+      height: 200px;
+      object-fit: cover;
+      border-radius: 10px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+      background: #E2E8F0;
+    }
+
+    button.btn-salvar {
+      width: 100%;
+      background-color: #2563EB;
+      color: white;
+      border: none;
+      padding: 14px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .lista-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: white;
+      padding: 12px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+
+    .lista-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .lista-info img {
+      width: 45px;
+      height: 60px;
+      object-fit: cover;
+      border-radius: 6px;
+    }
+
+    .btn-excluir {
+      background: #FEE2E2;
+      color: #DC2626;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>📚 Cadastrar Novo Livro</h1>
+
+  <div class="form-card">
+    <div class="campo">
+      <label>Nome do Livro (só para seu controle)</label>
+      <input type="text" id="titulo" placeholder="Ex: O Pequeno Príncipe">
+    </div>
+
+    <div class="campo">
+      <label>Link do Vídeo no YouTube</label>
+      <input type="text" id="youtubeUrl" placeholder="Cole o link do YouTube aqui..." oninput="atualizarPreview()">
+    </div>
+
+    <div class="campo">
+      <label>Link da Imagem da Capa (Opcional)</label>
+      <input type="text" id="capaCustom" placeholder="Deixe vazio para usar a imagem do YouTube" oninput="atualizarPreview()">
+    </div>
+
+    <div class="preview-box">
+      <p style="font-size: 12px; color: #64748B; margin-bottom: 8px;">Pré-visualização de como ele vai ver:</p>
+      <img id="imgPreview" src="https://via.placeholder.com/150x200?text=Capa" alt="Prévia">
+    </div>
+
+    <button class="btn-salvar" onclick="salvarLivro()">Salvar Livro na Biblioteca</button>
+  </div>
+
+  <h2>Livros Cadastrados</h2>
+  <div id="listaLivros"></div>
+
+  <script>
+    // SUBSTITUA PELAS SUAS CHAVES DO SUPABASE
+    const SUPABASE_URL = 'https://dfpslezfmelpukecrwag.supabase.co/rest/v1/';
+    const SUPABASE_ANON_KEY = 'sb_publishable_6GqYplp3klkAqNv3_zn2sg_8c8QQTPF';
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Extrai o ID de qualquer formato de link do YouTube (normal, youtu.be, shorts, etc.)
+    function extrairYoutubeId(url) {
+      const regex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+      const match = url.match(regex);
+      return match ? match[1] : null;
+    }
+
+    function atualizarPreview() {
+      const ytUrl = document.getElementById('youtubeUrl').value.trim();
+      const customUrl = document.getElementById('capaCustom').value.trim();
+      const imgPreview = document.getElementById('imgPreview');
+
+      const ytId = extrairYoutubeId(ytUrl);
+
+      if (customUrl) {
+        imgPreview.src = customUrl;
+      } else if (ytId) {
+        imgPreview.src = `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
+      } else {
+        imgPreview.src = 'https://via.placeholder.com/150x200?text=Capa';
+      }
+    }
+
+    async function salvarLivro() {
+      const titulo = document.getElementById('titulo').value.trim();
+      const ytUrl = document.getElementById('youtubeUrl').value.trim();
+      const customUrl = document.getElementById('capaCustom').value.trim();
+      const ytId = extrairYoutubeId(ytUrl);
+
+      if (!titulo || !ytId) {
+        alert('Por favor, preencha o nome do livro e um link válido do YouTube.');
+        return;
+      }
+
+      const capaFinal = customUrl ? customUrl : `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
+
+      const { error } = await supabaseClient
+        .from('livros')
+        .insert([{ titulo: titulo, youtube_id: ytId, capa_url: capaFinal }]);
+
+      if (error) {
+        alert('Erro ao salvar: ' + error.message);
+      } else {
+        document.getElementById('titulo').value = '';
+        document.getElementById('youtubeUrl').value = '';
+        document.getElementById('capaCustom').value = '';
+        atualizarPreview();
+        listarLivros();
+      }
+    }
+
+    async function listarLivros() {
+      const { data } = await supabaseClient
+        .from('livros')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      const lista = document.getElementById('listaLivros');
+      lista.innerHTML = '';
+
+      if (!data) return;
+
+      data.forEach(livro => {
+        lista.innerHTML += `
+          <div class="lista-item">
+            <div class="lista-info">
+              <img src="${livro.capa_url}" alt="">
+              <strong>${livro.titulo}</strong>
+            </div>
+            <button class="btn-excluir" onclick="excluirLivro(${livro.id})">Excluir</button>
+          </div>
+        `;
+      });
+    }
+
+    async function excluirLivro(id) {
+      if (!confirm('Remover este livro?')) return;
+      await supabaseClient.from('livros').delete().eq('id', id);
+      listarLivros();
+    }
+
+    listarLivros();
+  </script>
+</body>
+</html>

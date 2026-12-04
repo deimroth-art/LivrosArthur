@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Meus Livros</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#F0F4F8">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none; /* Evita seleção acidental de texto/imagem */
+    }
+
+    body {
+      background-color: #F0F4F8;
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 20px;
+    }
+
+    /* Grade responsiva para celular ou tablet */
+    .grid-livros {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 20px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    @media (min-width: 768px) {
+      .grid-livros {
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 28px;
+      }
+    }
+
+    /* Card do Livro */
+    .card-livro {
+      background: #FFFFFF;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+      aspect-ratio: 3 / 4; /* Formato vertical parecido com capa de livro */
+      cursor: pointer;
+      transition: transform 0.15s ease;
+      border: 4px solid #FFFFFF;
+    }
+
+    .card-livro:active {
+      transform: scale(0.95);
+      border-color: #3B82F6;
+    }
+
+    .card-livro img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Modal do Player de Vídeo */
+    .modal-player {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background-color: #0F172A;
+      z-index: 9999;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px;
+    }
+
+    .modal-player.ativo {
+      display: flex;
+    }
+
+    .video-container {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-radius: 16px;
+    }
+
+    .video-container iframe {
+      width: 100%;
+      height: 100%;
+      max-height: 80vh;
+      border: none;
+      border-radius: 16px;
+    }
+
+    /* Botão grande e acessível para fechar o vídeo */
+    .btn-fechar {
+      background-color: #EF4444;
+      color: white;
+      border: none;
+      border-radius: 16px;
+      padding: 18px;
+      font-size: 22px;
+      font-weight: bold;
+      margin-top: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+    }
+
+    .btn-fechar:active {
+      background-color: #DC2626;
+      transform: scale(0.98);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="gridLivros" class="grid-livros"></div>
+
+  <!-- Player Modal -->
+  <div id="modalPlayer" class="modal-player">
+    <div class="video-container" id="videoContainer"></div>
+    <button class="btn-fechar" onclick="fecharVideo()">✖ VOLTAR PARA OS LIVROS</button>
+  </div>
+
+  <script>
+    // Registra o Service Worker para habilitar o modo App Instalável
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js');
+    }
+
+    // SUBSTITUA PELAS SUAS CHAVES DO SUPABASE
+  const SUPABASE_URL = 'https://dfpslezfmelpukecrwag.supabase.co/rest/v1/';
+    const SUPABASE_ANON_KEY = 'sb_publishable_6GqYplp3klkAqNv3_zn2sg_8c8QQTPF';
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    async function carregarLivros() {
+      const { data, error } = await supabaseClient
+        .from('livros')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Erro ao carregar:', error);
+        return;
+      }
+
+      const grid = document.getElementById('gridLivros');
+      grid.innerHTML = '';
+
+      data.forEach(livro => {
+        const card = document.createElement('div');
+        card.className = 'card-livro';
+        card.onclick = () => abrirVideo(livro.youtube_id);
+
+        const img = document.createElement('img');
+        img.src = livro.capa_url;
+        img.alt = livro.titulo;
+        img.loading = 'lazy';
+
+        card.appendChild(img);
+        grid.appendChild(card);
+      });
+    }
+
+    function abrirVideo(youtubeId) {
+      const modal = document.getElementById('modalPlayer');
+      const container = document.getElementById('videoContainer');
+      
+      // rel=0 evita vídeos sugeridos de outros canais ao pausar/terminar
+      // modestbranding=1 reduz logos do YouTube
+      container.innerHTML = `
+        <iframe 
+          src="https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0&modestbranding=1&playsinline=1" 
+          allow="autoplay; encrypted-media; fullscreen" 
+          allowfullscreen>
+        </iframe>
+      `;
+      modal.classList.add('ativo');
+    }
+
+    function fecharVideo() {
+      const modal = document.getElementById('modalPlayer');
+      const container = document.getElementById('videoContainer');
+      container.innerHTML = ''; // Para o áudio/vídeo imediatamente
+      modal.classList.remove('ativo');
+    }
+
+    carregarLivros();
+  </script>
+</body>
+</html>
